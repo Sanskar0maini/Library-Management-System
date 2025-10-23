@@ -1,0 +1,374 @@
+@app.route("/Issue/Add", methods=["POST", "GET"])
+@role_required("issue")
+def issue_add():
+    # Initialize borrow list if not exists
+    if "borrow_list" not in session:
+        session["borrow_list"] = []
+
+    form = Issue()
+    form.user_id.choices = [(m.id, m.name) for m in Users.query.all()]
+
+    # Get selected user and item_type (POST first, else form data)
+    selected_user_id = request.form.get("user_id") or form.user_id.data
+    item_type = request.form.get("item_type") or form.item_type.data
+
+    # Convert user_id to int if exists
+    if selected_user_id:
+        selected_user_id = int(selected_user_id)
+
+    # Exclude items already issued or already in session
+    exclude_ids = set()
+    if selected_user_id and item_type:
+        issued_ids = [i.item_id for i in BorrowedResults.query.filter(
+            BorrowedResults.user_id == selected_user_id,
+            BorrowedResults.item_type == item_type,
+            BorrowedResults.issue_status != "Returned"
+        ).all()]
+
+        session_ids = [
+            int(i["item_id"]) for i in session.get("borrow_list", [])
+            if i.get("user_id") == selected_user_id and i["item_type"] == item_type
+        ]
+        exclude_ids = set(issued_ids + session_ids)
+
+    # Populate items dynamically for the selected type
+    category_map = {"books": "Book", "magazines": "Magazine", "newspapers": "Newspaper"}
+    category = category_map.get(item_type)
+    if category:
+        form.item.choices = [
+            (i.id, i.name) for i in Libraryitems.query.filter(
+                Libraryitems.category == category,
+                Libraryitems.available > 0
+            ).all() if i.id not in exclude_ids
+        ]
+    else:
+        form.item.choices = []
+
+    # Handle POST submission
+    if form.validate_on_submit():
+        user_id = int(form.user_id.data)
+        user = Users.query.get(user_id)
+        item_id = form.item.data
+        item = Libraryitems.query.get(item_id)
+
+        if not user or not item:
+            flash("Invalid user or item.", "danger")
+            return redirect(url_for("issue_add"))
+
+        issue_date = form.issue_date.data
+        if isinstance(issue_date, str):
+            issue_date = datetime.strptime(issue_date, "%Y-%m-%d").date()
+        tentative_date = issue_date + timedelta(days=7)
+
+        # Append to borrow list
+        session["borrow_list"].append({
+            "user_id": user_id,
+            "user_name": user.name,
+            "item_type": item_type,
+            "item_id": item_id,
+            "item_name": item.name,
+            "issue_date": issue_date.strftime("%Y-%m-%d"),
+            "tentative_date": tentative_date.strftime("%Y-%m-%d"),
+            "issue_status": "Issued",
+            "return_status": "Pending"
+        })
+        session.modified = True
+        flash(f"{item.name} added to borrow list.", "success")
+
+        # Clear only item selection so user can pick another
+        form.item.data = None
+        return redirect(url_for("issue_add"))
+
+    return render_template("Issued/add_issue.html", form=form)
+{% extends "base.html" %}
+{% block title %}Add Issued History{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 mt-5">
+  <div class="row gx-5">
+    <!-- Left Column: Add Issued Record Form -->
+    <div class="col-lg-6 mb-4">
+      <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+          <h4 class="mb-0">Add Issued Record</h4>
+        </div>
+        <div class="card-body">
+          <form method="POST" novalidate>
+            {{ form.hidden_tag() }}
+
+            <!-- Username -->
+            <div class="mb-4">
+              {{ form.user_id.label(class="form-label fw-semibold") }} <span class="text-danger">*</span>
+              {% if fixed_user_name %}
+                <input type="text" class="form-control" value="{{ fixed_user_name }}" disabled>
+                <input type="hidden" name="{{ form.user_id.name }}" value="{{ form.user_id.data }}">
+              {% else %}
+                <select name="{{ form.user_id.name }}" id="{{ form.user_id.id }}" class="form-select form-select-lg border border-dark" required>
+                  <option value="" disabled selected>-- Select User --</option>
+                  {% for value, label in form.user_id.choices %}
+                    <option value="{{ value }}" {% if form.user_id.data == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              {% endif %}
+            </div>
+
+            <!-- Item Type -->
+            <div class="mb-4">
+                {{ form.item_type.label(class="form-label fw-semibold") }} <span class="text-danger">*</span>
+                <select name="{{ form.item_type.name }}" id="item_type" class="form-select form-select-lg border border-dark" required>
+                  <option value="" disabled selected>-- Select Item Type --</option>
+                  {% for value, label in form.item_type.choices %}
+                    <option value="{{ value }}" {% if form.item_type.data == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+            </div>
+
+
+            <!-- Item Name -->
+            <div class="mb-4">
+              {{ form.item.label(class="form-label fw-semibold") }} <span class="text-danger">*</span>
+              <select name="{{ form.item.name }}" id="item" class="form-select form-select-lg border border-dark" required>
+                <option value="" disabled selected>-- Select Item --</option>
+                {% for value, label in form.item.choices %}
+                  <option value="{{ value }}" {% if form.item.data == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Issue Date -->
+            <div class="mb-4">
+              {{ form.issue_date.label(class="form-label fw-semibold") }} <span class="text-danger">*</span>
+              {% if fixed_issue_date %}
+                <input type="text" class="form-control" value="{{ fixed_issue_date }}" disabled>
+                <input type="hidden" name="{{ form.issue_date.name }}" value="{{ fixed_issue_date }}">
+              {% else %}
+                <input type="date" name="{{ form.issue_date.name }}" id="{{ form.issue_date.id }}" value="{{ form.issue_date.data or '' }}" class="form-control form-control-lg border border-dark" required>
+              {% endif %}
+            </div>
+
+
+            <!-- Buttons -->
+            <div class="d-flex justify-content-between align-items-center">
+              {{ form.submit(class="btn btn-success btn-lg px-4") }}
+              <a href="{{ url_for('issued_home') }}" class="btn btn-outline-secondary btn-lg px-4">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Borrow List Preview -->
+    <div class="col-lg-6">
+      <div class="card shadow-sm h-100">
+        <div class="card-header bg-info text-white">
+          <h4 class="mb-0">Borrow List Preview</h4>
+        </div>
+        <div class="card-body p-0">
+          {% if session.get('borrow_list') %}
+          <div class="table-responsive" style="max-height: 550px; overflow-y: auto;">
+            <table class="table table-hover table-striped mb-0 align-middle">
+              <thead class="table-info sticky-top">
+                <tr>
+                  <th>User Name</th>
+                  <th>Item Type</th>
+                  <th>Item Name</th>
+                  <th>Issue Date</th>
+                  <th>Tentative Return</th>
+                  <th>Remove</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in session.borrow_list %}
+                <tr>
+                  <td>{{ item.user_name }}</td>
+                  <td class="text-capitalize">{{ item.item_type }}</td>
+                  <td>{{ item.item_name }}</td>
+                  <td>{{ item.issue_date }}</td>
+                  <td>{{ item.tentative_date }}</td>
+                  <td>
+                    <a href="{{ url_for('issue_remove', index=loop.index0) }}" 
+                       class="btn btn-sm btn-outline-danger" title="Remove">
+                      <i class="bi bi-trash"></i>
+                    </a>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="card-footer text-center">
+            <a href="{{ url_for('issue_confirm') }}" class="btn btn-success btn-lg shadow-sm px-5">
+              Confirm All
+            </a>
+          </div>
+          {% else %}
+          <div class="alert alert-info m-3">
+            No items in borrow list yet.
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    var itemTypeSelect = document.getElementById("item_type");
+    var itemSelect = document.getElementById("item");
+
+    function populateItems(type) {
+        if (!type) return;
+        fetch(`/get_items/${type}`)
+        .then(response => response.json())
+        .then(data => {
+            itemSelect.innerHTML = "";
+            var defaultOption = document.createElement("option");
+            defaultOption.value = "";
+            defaultOption.text = "-- Select Item --";
+            defaultOption.disabled = true;
+            defaultOption.selected = true;
+            itemSelect.appendChild(defaultOption);
+
+            data.items.forEach(function(item) {
+                var option = document.createElement("option");
+                option.value = item.id;
+                option.text = item.name;
+                itemSelect.appendChild(option);
+            });
+        });
+    }
+
+    // Always populate items when a type is selected
+    if (itemTypeSelect) {
+        if (itemTypeSelect.value) populateItems(itemTypeSelect.value);
+
+        itemTypeSelect.addEventListener("change", function() {
+            populateItems(this.value);
+        });
+    }
+});
+
+</script>
+{% endblock %}
+
+
+
+@app.route('/get_items/<item_type>')
+def get_items(item_type):
+    if item_type == "books":
+        items = Libraryitems.query.filter(Libraryitems.category == "Book",Libraryitems.available > 0).all()
+    elif item_type == "magazines":
+        items = Libraryitems.query.filter(Libraryitems.category == "Magazine",Libraryitems.available > 0).all()
+    elif item_type == "newspapers":
+        items = Libraryitems.query.filter(Libraryitems.category == "Newspaper",Libraryitems.available > 0).all()
+    else:
+        return {"items": []}
+
+    return {
+        "items": [{"id": item.id, "name": item.name} for item in items]
+    }
+
+
+
+
+
+@app.route("/Issue")
+@role_required("issue")
+def issued_home():
+    query = request.args.get("query")
+    query = query.strip() if query else ""
+    page = request.args.get("page", 1, type=int)
+
+    UserAlias = aliased(Users)
+
+    # Join BorrowedResults with Users to get current user names
+    base_query = (
+        BorrowedResults.query
+        .join(UserAlias, BorrowedResults.user_id == UserAlias.id)
+        .filter(BorrowedResults.group_id.isnot(None))
+    )
+
+    # Filter by user name from Users table, not stored user_name string
+    if query:
+        base_query = base_query.filter(UserAlias.name.ilike(f"%{query}%"))
+
+    # Group by group_id and aggregate
+    issued_query = base_query.with_entities(
+        BorrowedResults.group_id.label("group_id"),
+        db.func.min(BorrowedResults.issue_date).label("issue_date"),
+        db.func.min(BorrowedResults.tentative_date).label("tentative_date"),
+        db.func.count(BorrowedResults.id).label("total_items"),
+        db.func.min(UserAlias.name).label("member")  # Fetch current user name here
+    ).group_by(BorrowedResults.group_id)
+
+    paginated_groups = issued_query.order_by(db.desc(BorrowedResults.group_id)).paginate(page=page, per_page=10)
+
+    return render_template("Issued/issuedhome.html", groups=paginated_groups, query=query)
+
+
+
+
+
+@app.route("/Issue/Remove/<int:index>")
+@role_required("issue")
+def issue_remove(index):
+    borrow_list = session.get("borrow_list", [])
+    if 0 <= index < len(borrow_list):
+        removed = borrow_list.pop(index)
+        session["borrow_list"] = borrow_list
+        item_name = removed.get('item_name', 'Unknown Item')  # safer access
+        flash(f"Removed request for {item_name}", "warning")
+    else:
+        flash("Invalid item index.", "danger")
+    return redirect(url_for("issue_add"))
+
+
+@app.route("/Issue/Confirm",methods=["POST","GET"])
+@role_required("issue")
+def issue_confirm():
+    borrow_list=session.get("borrow_list",[])
+    group_id = f"GRP-{datetime.now().strftime('%Y%m%d%H%M%S')}-{uuid4().hex[:4]}"
+
+    for item in borrow_list:
+        existing = BorrowedResults.query.filter_by(
+                            user_id=item["user_id"],
+                            item_type=item["item_type"],
+                            item_id=item["item_id"],
+                            return_status="Pending"
+                            ).first()
+
+        if existing:
+           user = Users.query.get(item["user_id"])
+           user_name = user.name if user else "Unknown"
+           flash(f"{item['item_name']} is already issued to {user_name}. Skipped.", "danger")
+           continue
+         
+        borrowed = BorrowedResults(
+            user_id=item["user_id"],
+            item_type=item["item_type"],
+            item_id=item["item_id"],
+            issue_date=datetime.strptime(item["issue_date"], "%Y-%m-%d"),
+            tentative_date=datetime.strptime(item["tentative_date"], "%Y-%m-%d"),
+            issue_status="Issued",
+            return_status="Pending",
+            group_id=group_id
+        )
+
+        db.session.add(borrowed)
+
+        obj = Libraryitems.query.filter_by(
+        id=item["item_id"],
+        category=item["item_type"][:-1].capitalize()  # "books" -> "Book"
+        ).first()
+
+        if not obj:
+            flash(f"Invalid item or category mismatch: {item['item_type']}", "danger")
+            continue
+        if obj.available > 0:
+            obj.available -= 1
+            obj.issued +=1
+    db.session.commit()
+    session.pop("borrow_list", None)
+    flash("All borrow requests issued successfully!", "success")
+    return redirect(url_for("issued_home"))

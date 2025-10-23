@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Add Member{% endblock %}
+
+{% block content %}
+<div class="container d-flex justify-content-center align-items-center mt-5" style="min-height: 80vh;">
+  <div class="col-lg-6">
+    <div class="card shadow-sm w-100">
+      <div class="card-header bg-primary text-white">
+        <h4 class="mb-0">Add New Member</h4>
+      </div>
+      <div class="card-body">
+        <form method="POST">
+          {{ form.hidden_tag() }}
+
+          <div class="mb-4">
+            {{ form.user.label(class="form-label fw-semibold") }} <span class="text-danger">*</span>
+            {{ form.user(class="form-control form-control-lg", placeholder="Enter Name") }}
+          </div>
+
+          <div class="mb-4">
+            {{ form.email.label(class="form-label fw-semibold") }} <span class="text-danger">*</span>
+            {{ form.email(class="form-control form-control-lg", placeholder="Enter Email Address") }}
+          </div>
+
+          <div class="mb-4">
+            {{ form.contact.label(class="form-label fw-semibold") }} <span class="text-danger">*</span>
+            {{ form.contact(class="form-control form-control-lg", placeholder="Enter Contact Number") }}
+          </div>
+
+          <div class="d-flex justify-content-end">
+            {{ form.submit(class="btn btn-success btn-lg px-4") }}
+          </div>
+</form>
+
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

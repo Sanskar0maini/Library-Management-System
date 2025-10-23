@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %} Dashboard {% endblock %}
+{% block content %}
+<div class="container mt-5"> 
+     
+    <h1 class="mb-4">Library Dashboard</h1>
+
+  <div class="row g-4">
+    <div class="col-md-4">
+      <a href="{{ url_for('member_home') }}" class="card text-white bg-primary text-center text-decoration-none">
+        <div class="card-body">
+          <h5 class="card-title">Total Users</h5>
+          <p class="card-text fs-3">{{ total_users }}</p>
+          <span class="text-light">View More</span>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-md-4">
+      <a href="{{ url_for('book_home') }}" class="card text-white bg-success text-center text-decoration-none">
+        <div class="card-body">
+          <h5 class="card-title">Total Books</h5>
+          <p class="card-text fs-3">{{ total_books }}</p>
+          <span class="text-light">View More</span>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-md-4">
+      <a href="{{ url_for('magazine_home') }}" class="card text-dark bg-warning text-center text-decoration-none">
+        <div class="card-body">
+          <h5 class="card-title">Total Magazines</h5>
+          <p class="card-text fs-3">{{ total_magazines }}</p>
+          <span class="text-dark">View More</span>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-md-4">
+      <a href="{{ url_for('newspaper_home') }}" class="card text-white bg-danger text-center text-decoration-none">
+        <div class="card-body">
+          <h5 class="card-title">Total Newspapers</h5>
+          <p class="card-text fs-3">{{ total_newspapers }}</p>
+          <span class="text-light">View More</span>
+        </div>
+      </a>
+    </div>
+
+    <div class="col-md-4">
+      <a href="{{ url_for('issued_home') }}" class="card text-white bg-info text-center text-decoration-none">
+        <div class="card-body">
+          <h5 class="card-title">Total Issued</h5>
+          <p class="card-text fs-3">{{ total_issued }}</p>
+          <span class="text-light">View More</span>
+        </div>
+      </a>
+    </div>
+    
+    <div class="col-md-4">
+      <a href="{{ url_for('notreturned_home') }}" class="card text-white bg-secondary text-center text-decoration-none">
+        <div class="card-body">
+          <h5 class="card-title">Total Not Returned</h5>
+          <p class="card-text fs-3">{{ total_not_returned }}</p>
+          <span class="text-light">View More</span>
+        </div>
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

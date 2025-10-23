@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ item.category }}{% endblock %}
+
+{% block content %}
+<style>
+  /* Page-specific compact tweaks */
+  .compact-page .card-header, 
+  .compact-page .card-body { padding-top: .75rem; padding-bottom: .75rem; }
+
+  /* Keep cells in one line & enable horizontal scroll */
+  .table-fixed { table-layout: auto; width: 100%; }
+  .table-fixed th, 
+  .table-fixed td { white-space: nowrap; }
+
+  /* Slightly smaller header text inside cards */
+  .compact-page h4.mb-0 { margin-bottom: 0; font-size: 1.1rem; }
+</style>
+
+<div class="container-fluid px-3 mt-3 compact-page">
+
+  <!-- Tighter gutters -->
+  <div class="row gx-3 gy-3">
+    <!-- Left Column: Edit Form -->
+    <div class="col-lg-5 col-xl-4">
+      <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+          <h4 class="mb-0">Edit {{ item.category }}</h4>
+        </div>
+        <div class="card-body">
+          <form method="POST" action="{{ url_for('edit_item', item_id=item.id) }}">
+            {{ form.hidden_tag() }}
+
+            <div class="mb-3">
+              {{ form.name.label(class="form-label fw-semibold") }}
+              {{ form.name(class="form-control form-control-lg") }}
+            </div>
+
+            {% if form.author %}
+            <div class="mb-3">
+              {{ form.author.label(class="form-label fw-semibold") }}
+              {{ form.author(class="form-control form-control-lg") }}
+            </div>
+            {% endif %}
+
+            {% if form.genre %}
+            <div class="mb-3">
+              {{ form.genre.label(class="form-label fw-semibold") }}
+              <select name="{{ form.genre.name }}" id="{{ form.genre.id }}" class="form-select form-select-lg">
+                {% for genre in genres %}
+                <option value="{{ genre }}" {% if genre == form.genre.data %}selected{% endif %}>{{ genre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            {% endif %}
+
+            {% if form.edition %}
+            <div class="mb-3">
+              {{ form.edition.label(class="form-label fw-semibold") }}
+              {{ form.edition(class="form-control form-control-lg") }}
+            </div>
+            {% endif %}
+
+            {% if form.date %}
+            <div class="mb-3">
+              {{ form.date.label(class="form-label fw-semibold") }}
+              {{ form.date(class="form-control form-control-lg") }}
+            </div>
+            {% endif %}
+
+            <div class="d-flex justify-content-between align-items-center">
+              {{ form.submit(class="btn btn-success btn-lg px-4") }}
+              <a href="{{ url_for(item.category.lower() + '_home') }}" class="btn btn-outline-secondary btn-lg px-4">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Borrow & Return History -->
+    <div class="col-lg-7 col-xl-8">
+      <div class="card shadow-sm h-100">
+        <div class="card-header bg-info text-white">
+          <h4 class="mb-0">Borrow & Return History</h4>
+        </div>
+        <div class="card-body p-0">
+          {% if borrowed_history %}
+          <div class="table-responsive" style="max-height: 65vh; overflow-y: auto; overflow-x: auto;">
+            <table class="table table-sm table-hover table-striped mb-0 align-middle table-fixed">
+              <thead class="table-info sticky-top">
+                <tr>
+                  <th>User</th>
+                  <th>Item Type</th>
+                  <th>Item ID</th>
+                  <th>Item Name</th>
+                  <th>Issued On</th>
+                  <th>Due</th>
+                  <th>Returned On</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for record in borrowed_history %}
+                <tr>
+                  <td>{{ record.user_name }}</td>
+                  <td class="text-capitalize">{{ record.item_type }}</td>
+                  <td>{{ record.item_id }}</td>
+                  <td>{{ record.item_name }}</td>
+                  <td>{{ record.issue_date.strftime('%Y-%m-%d') if record.issue_date else '-' }}</td>
+                  <td>{{ record.tentative_date.strftime('%Y-%m-%d') if record.tentative_date else '-' }}</td>
+                  <td>{{ record.return_date.strftime('%Y-%m-%d') if record.return_date else '-' }}</td>
+                  <td>
+                    {% if record.issue_status == 'Returned' %}
+                      <span class="badge bg-success">Returned</span>
+                    {% else %}
+                      <span class="badge bg-warning text-dark">Pending</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if record.issue_status != 'Returned' %}
+                      <a href="{{ url_for('return_add', id=record.id) }}" class="btn btn-sm btn-outline-warning" title="Return Now">
+                        <i class="bi bi-arrow-return-left"></i>
+                      </a>
+                    {% else %}
+                      <span class="text-muted">Done</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="alert alert-info m-3">
+            No borrow or return history found for this item.
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% if pagination.items %}
+<!-- Pagination -->
+<nav aria-label="Page navigation" class="mt-3">
+  <ul class="pagination justify-content-center mb-0">
+    {% set total_pages = pagination.pages %}
+    {% set current_page = pagination.page %}
+
+    {% if pagination.has_prev %}
+    <li class="page-item">
+      <a class="page-link" href="{{ url_for('edit_item', item_id=item.id, page=pagination.prev_num) }}" tabindex="-1">Previous</a>
+    </li>
+    {% endif %}
+
+    {% if total_pages != 1 %}
+    <li class="page-item {% if current_page == 1 %}active{% endif %}">
+      <a class="page-link" href="{{ url_for('edit_item', item_id=item.id, page=1) }}">1</a>
+    </li>
+    {% endif %}
+
+    {% if current_page >= 4 %}
+    <li class="page-item disabled"><span class="page-link">...</span></li>
+    {% endif %}
+
+    {% for p in range(current_page-1, current_page+2) %}
+      {% if 2 <= p <= total_pages -1 %}
+      <li class="page-item {% if p == current_page %}active{% endif %}">
+        <a class="page-link" href="{{ url_for('edit_item', item_id=item.id, page=p) }}">{{ p }}</a>
+      </li>
+      {% endif %}
+    {% endfor %}
+
+    {% if current_page <= total_pages - 3 %}
+    <li class="page-item disabled"><span class="page-link">...</span></li>
+    {% endif %}
+
+    <li class="page-item {% if current_page == total_pages %}active{% endif %}">
+      <a class="page-link" href="{{ url_for('edit_item', item_id=item.id, page=total_pages) }}">{{ total_pages }}</a>
+    </li>
+
+    {% if pagination.has_next %}
+    <li class="page-item">
+      <a class="page-link" href="{{ url_for('edit_item', item_id=item.id, page=pagination.next_num) }}">Next</a>
+    </li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
+
+{% endblock %}

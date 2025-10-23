@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Add Item{% endblock %}
+
+{% block content %}
+<div class="container d-flex justify-content-center align-items-center mt-5" style="min-height: 80vh;">
+  <div class="col-lg-6">
+    <div class="card shadow-sm w-100">
+      <div class="card-header bg-primary text-white text-center">
+        <h3 class="mb-0">Add New Item</h3>
+      </div>
+      <div class="card-body">
+        <form method="POST" novalidate>
+
+          {% if selected_category %}
+            <!-- Hidden category -->
+            <input type="hidden" name="category" value="{{ selected_category }}">
+            <div class="mb-4">
+              <label class="form-label fw-semibold">Category : {{ selected_category }}</label>
+
+            </div>
+          {% endif %}
+
+          <!-- Common -->
+          <div class="mb-4">
+            <label for="name" class="form-label fw-semibold">
+              Name <span class="text-danger">*</span>
+            </label>
+            <input type="text" name="name" id="name" class="form-control" placeholder="Enter item name" required>
+          </div>
+
+          <!-- Book fields -->
+          <div id="bookFields" style="display:none;">
+            <div class="mb-4">
+              <label for="author" class="form-label fw-semibold">Author <span class="text-danger">*</span></label>
+              <input type="text" name="author" id="author" class="form-control" placeholder="Author name">
+            </div>
+            <div class="mb-4">
+              <label for="genreSelect" class="form-label fw-semibold">Genre <span class="text-danger">*</span></label>
+              <select name="genre" id="genreSelect" class="form-select" onchange="checkGenreSelection()">
+                <option value="" disabled selected>-- Select Genre --</option>
+                {% for genre in genres %}
+                  <option value="{{ genre }}">{{ genre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="mb-4" id="customGenreDiv" style="display:none;">
+              <label for="customGenre" class="form-label fw-semibold">Enter new genre <span class="text-danger">*</span></label>
+              <input type="text" name="custom_genre" id="customGenre" class="form-control" placeholder="Type custom genre">
+            </div>
+          </div>
+
+          <!-- Magazine fields -->
+          <div id="magazineFields" style="display:none;">
+            <div class="mb-4">
+              <label for="edition" class="form-label fw-semibold">Edition <span class="text-danger">*</span></label>
+              <input type="text" name="edition" id="edition" class="form-control" placeholder="Edition details">
+            </div>
+          </div>
+
+          <!-- Newspaper fields -->
+          <div id="newspaperFields" style="display:none;">
+            <div class="mb-4">
+              <label for="date" class="form-label fw-semibold">Date <span class="text-danger">*</span></label>
+              <input type="date" name="date" id="date" class="form-control">
+            </div>
+          </div>
+
+          <!-- Quantity -->
+          <div class="mb-4">
+            <label for="quantity" class="form-label fw-semibold">
+              Quantity <span class="text-danger">*</span>
+            </label>
+            <input type="number" name="quantity" id="quantity" class="form-control" min="1" placeholder="Enter quantity" required>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center">
+            <button type="submit" class="btn btn-success btn-lg px-4">Add Item</button>
+            <a href="{{ url_for('book_home') }}" class="btn btn-outline-secondary btn-lg px-4">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function toggleFields() {
+  const category = document.getElementById("category") ? document.getElementById("category").value : "{{ selected_category|default('') }}";
+  document.getElementById("bookFields").style.display = (category === "Book") ? "block" : "none";
+  document.getElementById("magazineFields").style.display = (category === "Magazine") ? "block" : "none";
+  document.getElementById("newspaperFields").style.display = (category === "Newspaper") ? "block" : "none";
+}
+
+function checkGenreSelection() {
+  const genreSelect = document.getElementById("genreSelect");
+  const customGenreDiv = document.getElementById("customGenreDiv");
+  customGenreDiv.style.display = (genreSelect.value && genreSelect.value.toLowerCase() === "other") ? "block" : "none";
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+  toggleFields();
+  checkGenreSelection();
+});
+</script>
+{% endblock %}

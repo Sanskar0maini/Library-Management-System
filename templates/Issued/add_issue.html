@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% block title %}Add Issued History{% endblock %}
+{% block content %}
+
+<div class="container-fluid px-4 mt-5">
+  <div class="row gx-5">
+    <!-- Left Column: Add Issued Record Form -->
+    <div class="col-lg-6 mb-4">
+      <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+          <h4 class="mb-0">Add Issued Record</h4>
+        </div>
+        <div class="card-body">
+          <form method="POST" action="{{ url_for('issue_add') }}" novalidate>
+
+            {{ form.hidden_tag() }}
+
+            <!-- Username -->
+            <div class="mb-4">
+              <label for="{{ form.user_id.id }}" class="form-label fw-semibold">
+                Username <span class="text-danger">*</span>
+              </label>
+              <select name="{{ form.user_id.name }}" id="{{ form.user_id.id }}"
+                      class="form-select form-select-lg border border-dark" required
+                      {% if fixed_user_name %} disabled {% endif %}>
+                {% if fixed_user_name %}
+                  <option value="{{ form.user_id.data }}" selected>{{ fixed_user_name }}</option>
+                {% else %}
+                  <option value="" disabled selected>-- Select User --</option>
+                  {% for value, label in form.user_id.choices %}
+                    <option value="{{ value }}" {% if form.user_id.data == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                {% endif %}
+              </select>
+              {% if fixed_user_name %}
+                <input type="hidden" name="{{ form.user_id.name }}" value="{{ form.user_id.data }}">
+              {% endif %}
+            </div>
+
+            <!-- Item Type -->
+            <div class="mb-4">
+              <label for="item_type" class="form-label fw-semibold">
+                Item Type <span class="text-danger">*</span>
+              </label>
+              <select name="{{ form.item_type.name }}" id="item_type"
+                      class="form-select form-select-lg border border-dark" required>
+                <option value="" disabled selected>-- Select Item Type --</option>
+                {% for value, label in form.item_type.choices %}
+                  <option value="{{ value }}" {% if form.item_type.data == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Item Name -->
+            <div class="mb-4">
+              <label for="{{ form.item.id }}" class="form-label fw-semibold">
+                Item Name <span class="text-danger">*</span>
+              </label>
+              <select name="{{ form.item.name }}" id="{{ form.item.id }}"
+                      class="form-select form-select-lg border border-dark" required>
+                <option value="" disabled selected>-- Select Item --</option>
+                {% for value, label in form.item.choices %}
+                  <option value="{{ value }}" {% if form.item.data == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Issue Date -->
+            <div class="mb-4">
+              <label for="issue_date" class="form-label fw-semibold">
+                Issue Date <span class="text-danger">*</span>
+              </label>
+              {% if borrow_list %}
+                {% set fixed_date = borrow_list[0].issue_date %}
+                <input type="date" id="issue_date"
+                       class="form-control form-control-lg border border-dark"
+                       value="{{ fixed_date }}" readonly>
+                <input type="hidden" name="{{ form.issue_date.name }}" value="{{ fixed_date }}">
+              {% else %}
+                <input type="date" name="{{ form.issue_date.name }}" id="issue_date"
+                       value="{{ form.issue_date.data.strftime('%Y-%m-%d') if form.issue_date.data else '' }}"
+                       class="form-control form-control-lg border border-dark" required>
+              {% endif %}
+            </div>
+
+            <!-- Buttons -->
+            <div class="d-flex justify-content-between align-items-center">
+              {{ form.submit(class="btn btn-success btn-lg px-4") }}
+              <a href="{{ url_for('issued_home') }}" class="btn btn-outline-secondary btn-lg px-4">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Borrow List Preview -->
+    <div class="col-lg-6">
+      <div class="card shadow-sm h-100">
+        <div class="card-header bg-info text-white">
+          <h4 class="mb-0">Borrow List Preview</h4>
+        </div>
+        <div class="card-body p-0">
+          {% if session.get('borrow_list') %}
+          <div class="table-responsive" style="max-height: 550px; overflow-y: auto;">
+            <table class="table table-hover table-striped mb-0 align-middle">
+              <thead class="table-info sticky-top">
+                <tr>
+                  <th>User Name</th>
+                  <th>Item Type</th>
+                  <th>Item Name</th>
+                  <th>Issue Date</th>
+                  <th>Tentative Return</th>
+                  <th>Remove</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in session.borrow_list %}
+                <tr>
+                  <td>{{ item.user_name }}</td>
+                  <td class="text-capitalize">{{ item.item_type }}</td>
+                  <td>{{ item.item_name }}</td>
+                  <td>{{ item.issue_date }}</td>
+                  <td>{{ item.tentative_date }}</td>
+                  <td>
+                    <a href="{{ url_for('issue_remove', index=loop.index0) }}" 
+                       class="btn btn-sm btn-outline-danger" title="Remove">
+                      <i class="bi bi-trash"></i>
+                    </a>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="card-footer text-center">
+            <a href="{{ url_for('issue_confirm') }}" class="btn btn-success btn-lg shadow-sm px-5">
+              Confirm All
+            </a>
+          </div>
+          {% else %}
+          <div class="alert alert-info m-3">
+            No items in borrow list yet.
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const userSelect = document.getElementById("user_id") || document.querySelector("select[name='user_id']");
+  const typeSelect = document.getElementById("item_type") || document.querySelector("select[name='item_type']");
+  const itemSelect = document.getElementById("item") || document.querySelector("select[name='item']");
+
+  if (!userSelect || !typeSelect || !itemSelect) {
+    console.error("Missing required dropdown(s).", { userSelect, typeSelect, itemSelect });
+    return;
+  }
+
+  // Map display values to API category values
+  const categoryMap = {
+    "Books": "books",
+    "Magazines": "magazines",
+    "Newspapers": "newspapers"
+  };
+
+  function resetDropdown(selectEl, placeholderText) {
+    selectEl.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.disabled = true;
+    placeholder.selected = true;
+    placeholder.textContent = placeholderText;
+    selectEl.appendChild(placeholder);
+  }
+
+  function addOptions(selectEl, items) {
+    items.forEach(it => {
+      const opt = document.createElement("option");
+      opt.value = it.id;
+      opt.textContent = it.name;
+      selectEl.appendChild(opt);
+    });
+  }
+
+  async function loadItems() {
+    const selectedType = typeSelect.value;
+    const normalizedCategory = categoryMap[selectedType] || selectedType;
+    const userId = userSelect.value;
+
+    if (!normalizedCategory || !userId) {
+      resetDropdown(itemSelect, "-- Select Item --");
+      return;
+    }
+
+    const url = `/get_items/${encodeURIComponent(normalizedCategory)}/${encodeURIComponent(userId)}`;
+    console.log("Fetching items from:", url);
+
+    try {
+      const res = await fetch(url, { headers: { "Accept": "application/json" } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      resetDropdown(itemSelect, "-- Select Item --");
+
+      if (data?.items?.length) {
+        addOptions(itemSelect, data.items);
+      } else {
+        const noOpt = document.createElement("option");
+        noOpt.value = "";
+        noOpt.disabled = true;
+        noOpt.textContent = "No items available";
+        itemSelect.appendChild(noOpt);
+      }
+    } catch (err) {
+      console.error("Error loading items:", err);
+      resetDropdown(itemSelect, "Failed to load items");
+    }
+  }
+
+  userSelect.addEventListener("change", loadItems);
+  typeSelect.addEventListener("change", loadItems);
+
+  // Initial load
+  loadItems();
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Not Returned Group {{ group_id }}{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+
+  <!-- Page Title -->
+  <div class="text-center mb-4">
+    <h2 class="fw-bold">Not Returned Group</h2>
+    <h5 class="text-muted">Group ID: {{ group_id }}</h5>
+  </div>
+
+  <!-- Issuer Information -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-primary text-white fw-semibold">
+      Issuer Details
+    </div>
+    <div class="card-body">
+      <div class="row mb-2">
+        <div class="col-md-4"><strong>Issuer:</strong></div>
+        <div class="col-md-8">{{ issuer }}</div>
+      </div>
+      <div class="row mb-2">
+        <div class="col-md-4"><strong>Email:</strong></div>
+        <div class="col-md-8"><a href="mailto:{{ email }}">{{ email }}</a></div>
+      </div>
+      <div class="row">
+        <div class="col-md-4"><strong>Contact:</strong></div>
+        <div class="col-md-8"><a href="tel:{{ contact }}">{{ contact }}</a></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Items Table -->
+  <div class="card shadow-sm">
+    <div class="card-header bg-info text-white fw-semibold">
+      Borrowed Items
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover table-striped align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Item Type</th>
+              <th>Item Name</th>
+              <th>Issue Date</th>
+              <th>Tentative Date</th>
+              <th>Return Date</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for borrowed_result, item_name in items %}
+            <tr>
+              <td>{{ borrowed_result.item_type }}</td>
+              <td>{{ item_name }}</td>
+              <td>{{ borrowed_result.issue_date.strftime("%Y-%m-%d") }}</td>
+              <td>{{ borrowed_result.tentative_date.strftime("%Y-%m-%d") }}</td>
+              <td>
+                {% if borrowed_result.return_date %}
+                  {{ borrowed_result.return_date.strftime("%Y-%m-%d") }}
+                {% else %}
+                  <span class="text-muted">-</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if borrowed_result.return_date %}
+                  <span class="badge bg-success">Returned</span>
+                {% elif borrowed_result.tentative_date < current_date %}
+                  <span class="badge bg-danger">Alert Pending</span>
+                {% else %}
+                  <span class="badge bg-warning text-dark">Pending</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Back Button -->
+  <div class="mt-4 text-center">
+    <a href="{{ url_for('notreturned_home') }}" class="btn btn-outline-secondary px-4">Back</a>
+  </div>
+
+</div>
+{% endblock %}

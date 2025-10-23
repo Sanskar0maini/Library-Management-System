@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}See Returned{% endblock %}
+{% block content %}
+<div class="container d-flex justify-content-center align-items-center mt-5" style="min-height: 80vh;">
+  <div class="col-lg-6">
+    <div class="card shadow-sm w-100">
+      <div class="card-header bg-primary text-white">
+        <h4 class="mb-0">Mark as Returned</h4>
+      </div>
+      <div class="card-body">
+        <p><strong>Username:</strong> {{ user_name }}</p>
+        <p><strong>Product:</strong> {{ item_name }}</p>
+
+        <form method="POST">
+          {{ form.hidden_tag() }}
+
+          <div class="mb-4">
+            {{ form.return_date.label(class="form-label fw-semibold") }} <span class="text-danger">*</span>
+            {{ form.return_date(class="form-control form-control-lg border border-dark") }}
+          </div>
+
+          <div class="text-center">
+            <button type="submit" class="btn btn-primary btn-lg px-5">Submit</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
